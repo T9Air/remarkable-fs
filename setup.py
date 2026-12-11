@@ -30,6 +30,7 @@ setup(
         'Operating System :: MacOS :: MacOS X',
         'Operating System :: POSIX',
         'Operating System :: POSIX :: Linux',
+        'Operating System :: Microsoft :: Windows',
         'Topic :: System :: Hardware',
         'Topic :: System :: Filesystems',
         'Topic :: Utilities',

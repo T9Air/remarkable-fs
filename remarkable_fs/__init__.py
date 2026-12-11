@@ -3,6 +3,7 @@ from remarkable_fs.documents import DocumentRoot
 from remarkable_fs.fs import mount
 import sys
 import fuse
+import os
 
 try:
     import __builtin__
@@ -21,6 +22,9 @@ def main(argv = sys.argv):
         root = DocumentRoot(conn)
         print("Now serving documents at " + mount_point)
         kwargs={}
-        if fuse.system() == "Darwin":
+        if getattr(fuse, "system", lambda: os.name)() == "Darwin":
             kwargs["volname"] = "reMarkable"
         mount(mount_point, root, **kwargs)
+
+if __name__ == "__main__":
+    main()

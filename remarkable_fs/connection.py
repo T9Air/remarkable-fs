@@ -6,7 +6,8 @@ from paramiko.client import SSHClient, AutoAddPolicy
 from paramiko.sftp_client import SFTPClient
 from paramiko.ssh_exception import SSHException, AuthenticationException
 from getpass import getpass
-from signal import signal, SIGTERM, SIGHUP
+import os
+import signal
 
 Connection = namedtuple('Connection', 'ssh sftp')
 
@@ -37,15 +38,20 @@ def connect(addr=None):
         # We also kill the SSH connection so that the information
         # in FUSE is not out of date.
         ssh.exec_command(on_start)
-        if addr is None:
+        if addr is None and os.name != "nt":
             # Only do this if we are plugged in to the device
             ssh.exec_command("while udevadm info -p /devices/soc0/soc/2100000.aips-bus/2184000.usb/power_supply/imx_usb_charger | grep -q POWER_SUPPLY_ONLINE=1; do sleep 1; done; %s; kill $PPID" % on_finish)
 
         try:
             def raise_exception(*args):
                 raise RuntimeError("Process terminated")
-            signal(SIGTERM, raise_exception)
-            signal(SIGHUP, raise_exception)
+            for sig_name in ("SIGTERM", "SIGHUP"):
+                sig = getattr(signal, sig_name, None)
+                if sig is not None:
+                    try:
+                        signal.signal(sig, raise_exception)
+                    except (AttributeError, OSError, ValueError):
+                        pass
             with ssh.open_sftp() as sftp:
                 sftp.chdir("/home/root/.local/share/remarkable/xochitl")
                 yield Connection(ssh, sftp)

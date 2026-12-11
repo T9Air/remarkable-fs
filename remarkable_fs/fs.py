@@ -3,12 +3,15 @@
 import os
 import sys
 from errno import *
-from posix import O_WRONLY, O_RDWR
+import posixpath
 import stat
 from fuse import FUSE, FuseOSError, Operations
 from remarkable_fs.documents import Collection, Document, NewDocument
 from io import BytesIO
 import traceback
+
+O_WRONLY = getattr(os, "O_WRONLY", 1)
+O_RDWR = getattr(os, "O_RDWR", 2)
 
 class FileHandles(object):
     """Keeps track of the mapping between file handles and files."""
@@ -57,12 +60,12 @@ class Remarkable(Operations):
         """Find a node in the filesystem.
 
         Raises ENOENT if the file does not exist."""
-        
-        path = os.path.normpath(path)
-        if path == '/' or path == '.':
+
+        path = posixpath.normpath(str(path).replace("\\", "/"))
+        if path in ('/', '.', ''):
             return self.documents
         else:
-            dir, file = os.path.split(path)
+            dir, file = posixpath.split(path)
             node = self.node(dir)
             try:
                 return node[file]
@@ -77,8 +80,8 @@ class Remarkable(Operations):
         Returns (parent node, basename). Raises ENOENT if the parent directory
         does not exist and EBUSY if the path is the root directory."""
         
-        path = os.path.normpath(path)
-        dir, file = os.path.split(path)
+        path = posixpath.normpath(str(path).replace("\\", "/"))
+        dir, file = posixpath.split(path)
 
         if file == '':
             # Root directory - cannot be moved/created/deleted
@@ -230,9 +233,11 @@ class Remarkable(Operations):
         else:
             mode += stat.S_IFREG
         mtime = node.mtime
+        uid = getattr(os, "getuid", lambda: 0)()
+        gid = getattr(os, "getgid", lambda: 0)()
 
         return {
-            "st_mode": mode, "st_uid": os.getuid(), "st_gid": os.getgid(),
+            "st_mode": mode, "st_uid": uid, "st_gid": gid,
             "st_atime": mtime, "st_mtime": mtime, "st_ctime": mtime,
             "st_size": node.size }
 

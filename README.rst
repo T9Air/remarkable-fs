@@ -17,21 +17,37 @@ unwilling to lose all your documents. Use at your own risk!*
 Installation
 ------------
 
-``remarkable-fs`` works on both Linux and macOS. Support for macOS may
-be a bit patchy as I myself run Linux, but at least the basics should
-work. To install it, you will need to have first installed:
+``remarkable-fs`` works on Linux and macOS, and has Windows support through
+WinFsp. Support for macOS may be a bit patchy as I myself run Linux, but at
+least the basics should work. To install it, you will need to have first
+installed:
 
 - FUSE. If on macOS, get this from the `Fuse for macOS`_ project. If
   on Linux, your package manager should have it.
+- On Windows, install `WinFsp`_ and use a 64-bit Python installation.
 - ``pip``, the Python package installer. You can install this by running
-  ``sudo easy_install pip`` in a terminal.
+  ``python -m pip install remarkable-fs`` in a terminal.
 
 .. _Fuse for macOS: https://osxfuse.github.io/
+.. _WinFsp: https://winfsp.dev/
 
 Then, to install ``remarkable-fs``, run the following command in a
 terminal:
 
   sudo pip install remarkable-fs
+
+On Windows, install WinFsp and run:
+
+  py -m pip install -e .
+
+Create an empty drive or directory for the mount point, connect the
+reMarkable by USB or enter its network address, and run:
+
+  py -m remarkable_fs X:
+
+WinFsp can mount as a drive letter, or pass an existing directory if your
+WinFsp configuration supports directory mounts. Use ``Ctrl+C`` to stop the
+mounted filesystem and restart the reMarkable service.
 
 Note for Linux users: ``remarkable-fs`` supports both Python 2 and 3,
 but for handwritten notes it works much faster on *Python 2*.

@@ -16,7 +16,8 @@ import time
 import os.path
 import itertools
 import traceback
-from tempfile import NamedTemporaryFile
+import subprocess
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from uuid import uuid4
 from lazy import lazy
 from progress.bar import Bar
@@ -525,13 +526,22 @@ def convert_document(data):
         raise IOError("Only PDF, epub, djvu and ps format files supported")
 
     if convert is not None:
-        infile = NamedTemporaryFile(suffix = suffix)
-        outfile = NamedTemporaryFile(suffix = ".pdf")
-        infile.write(data)
-        infile.flush()
-        res = os.system("%s %s %s" % (convert, infile.name, outfile.name))
-        if res != 0:
-            raise IOError("Could not run %s" % convert)
-        data = outfile.read()
+        with TemporaryDirectory() as temp_dir:
+            infile = os.path.join(temp_dir, "input" + suffix)
+            outfile = os.path.join(temp_dir, "output.pdf")
+            with open(infile, "wb") as f:
+                f.write(data)
+            try:
+                if convert == "ddjvu --format=pdf":
+                    executable = "ddjvu"
+                    args = [executable, "--format=pdf", infile, outfile]
+                else:
+                    executable = "ps2pdf"
+                    args = [executable, infile, outfile]
+                subprocess.run(args, check=True)
+            except (OSError, subprocess.CalledProcessError):
+                raise IOError("Could not run %s" % executable)
+            with open(outfile, "rb") as f:
+                data = f.read()
 
     return (filetype, data)
