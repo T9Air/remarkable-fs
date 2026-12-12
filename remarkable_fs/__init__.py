@@ -1,6 +1,5 @@
 from remarkable_fs.connection import connect
 from remarkable_fs.documents import DocumentRoot
-from remarkable_fs.fs import mount
 import platform
 import sys
 
@@ -11,6 +10,8 @@ def main(argv=None):
 
     if platform.system() != "Linux":
         raise RuntimeError("remarkable-fs is supported on Linux only")
+
+    from remarkable_fs.fs import mount
 
     if len(argv) >= 2:
         mount_point = argv[1]

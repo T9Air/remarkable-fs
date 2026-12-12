@@ -5,7 +5,11 @@ from collections import namedtuple
 from paramiko.client import SSHClient, AutoAddPolicy
 from paramiko.ssh_exception import SSHException, AuthenticationException
 from getpass import getpass
-from signal import signal, SIGTERM, SIGHUP
+from signal import signal, SIGTERM
+try:
+    from signal import SIGHUP
+except ImportError:
+    SIGHUP = None
 import sys
 
 Connection = namedtuple('Connection', 'ssh sftp')
@@ -47,7 +51,8 @@ def connect(addr=None):
                 raise RuntimeError("Process terminated")
 
             old_handlers[SIGTERM] = signal(SIGTERM, raise_exception)
-            old_handlers[SIGHUP] = signal(SIGHUP, raise_exception)
+            if SIGHUP is not None:
+                old_handlers[SIGHUP] = signal(SIGHUP, raise_exception)
             with ssh.open_sftp() as sftp:
                 sftp.chdir("/home/root/.local/share/remarkable/xochitl")
                 yield Connection(ssh, sftp)
