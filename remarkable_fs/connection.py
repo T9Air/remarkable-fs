@@ -3,10 +3,10 @@
 from contextlib import contextmanager
 from collections import namedtuple
 from paramiko.client import SSHClient, AutoAddPolicy
-from paramiko.sftp_client import SFTPClient
 from paramiko.ssh_exception import SSHException, AuthenticationException
 from getpass import getpass
 from signal import signal, SIGTERM, SIGHUP
+import sys
 
 Connection = namedtuple('Connection', 'ssh sftp')
 
@@ -20,7 +20,7 @@ def connect(addr=None):
     default_addr = "10.11.99.1"
     with SSHClient() as ssh:
         ssh.load_system_host_keys()
-        ssh.set_missing_host_key_policy(AutoAddPolicy)
+        ssh.set_missing_host_key_policy(AutoAddPolicy())
         try:
             ssh.connect(addr or default_addr, username="root")
         except (SSHException, AuthenticationException):
@@ -41,18 +41,23 @@ def connect(addr=None):
             # Only do this if we are plugged in to the device
             ssh.exec_command("while udevadm info -p /devices/soc0/soc/2100000.aips-bus/2184000.usb/power_supply/imx_usb_charger | grep -q POWER_SUPPLY_ONLINE=1; do sleep 1; done; %s; kill $PPID" % on_finish)
 
+        old_handlers = {}
         try:
             def raise_exception(*args):
                 raise RuntimeError("Process terminated")
-            signal(SIGTERM, raise_exception)
-            signal(SIGHUP, raise_exception)
+
+            old_handlers[SIGTERM] = signal(SIGTERM, raise_exception)
+            old_handlers[SIGHUP] = signal(SIGHUP, raise_exception)
             with ssh.open_sftp() as sftp:
                 sftp.chdir("/home/root/.local/share/remarkable/xochitl")
                 yield Connection(ssh, sftp)
 
         finally:
+            for sig, handler in old_handlers.items():
+                signal(sig, handler)
+
             # Closing stdin triggers on_finish to run, so only do it now
             try:
                 ssh.exec_command(on_finish)
-            except:
-                pass
+            except (SSHException, OSError) as exc:
+                print("Could not restart xochitl: {}".format(exc), file=sys.stderr)

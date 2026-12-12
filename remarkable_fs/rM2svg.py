@@ -38,11 +38,6 @@ def main():
                         metavar="FILENAME",
                         #type=argparse.FileType('r')
                         )
-    parser.add_argument("-p",
-                        "--pdf",
-                        help=".pdf input file",
-                        required=False,
-                        metavar="PDF")
     parser.add_argument("-o",
                         "--output",
                         help="prefix for output files",
@@ -58,7 +53,8 @@ def main():
     if not os.path.exists(args.input):
         parser.error('The file "{}" does not exist!'.format(args.input))
 
-    lines2cairo(args.input, args.output, args.pdf)
+    with open(args.input, "rb") as input_file:
+        lines2cairo(input_file, args.output, None)
 
 
 def abort(msg):
@@ -215,7 +211,7 @@ def lines2cairo(input_file, output_name, templates):
                     last_x = xpos
                     last_y = ypos
 
-    pdf.output(output_name, "F")
+    pdf.output(output_name)
 
 if __name__ == "__main__":
     main()

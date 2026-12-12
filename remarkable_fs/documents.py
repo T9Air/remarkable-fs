@@ -16,12 +16,14 @@ import time
 import os.path
 import itertools
 import traceback
+import subprocess
+import tempfile
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
-from lazy import lazy
+from functools import cached_property
 from progress.bar import Bar
 from io import BytesIO
-import remarkable_fs.rM2svg
+from pathlib import Path
 
 try:
     from json import JSONDecodeError
@@ -304,13 +306,14 @@ class DocumentRoot(Collection):
 
     def read_file(self, file):
         """Read a file from SFTP."""
-        return self.sftp.open(file, "rb").read()
+        with self.sftp.open(file, "rb") as stream:
+            return stream.read()
 
     def write_file(self, file, data):
         """Write a file to SFTP."""
-        f = self.sftp.open(file, "wb")
-        f.set_pipelined()
-        f.write(memoryview(data))
+        with self.sftp.open(file, "wb") as stream:
+            stream.set_pipelined()
+            stream.write(memoryview(data))
 
     def read_json(self, file):
         """Read a JSON file from SFTP and convert to a dict."""
@@ -367,7 +370,7 @@ class Document(Node):
         """Return the type of file."""
         return self.content["fileType"]
 
-    @lazy
+    @cached_property
     def file(self):
         """A file handle to the file contents itself."""
         ext = self.file_type()
@@ -508,30 +511,32 @@ def convert_document(data):
 
     Raises IOError if the file could not be converted."""
 
-    convert = None
+    command = None
     if data.startswith(b"%PDF"):
         filetype = "pdf"
     elif data.startswith(b"AT&TFORM"):
         filetype = "pdf"
-        suffix = ".djvu"
-        convert = "ddjvu --format=pdf"
+        command = ["ddjvu", "--format=pdf"]
     elif data.startswith(b"%!PS-Adobe"):
         filetype = "pdf"
-        suffix = ".ps"
-        convert = "ps2pdf"
+        command = ["ps2pdf"]
     elif data.startswith(b"PK"):
         filetype = "epub"
     else:
         raise IOError("Only PDF, epub, djvu and ps format files supported")
 
-    if convert is not None:
-        infile = NamedTemporaryFile(suffix = suffix)
-        outfile = NamedTemporaryFile(suffix = ".pdf")
-        infile.write(data)
-        infile.flush()
-        res = os.system("%s %s %s" % (convert, infile.name, outfile.name))
-        if res != 0:
-            raise IOError("Could not run %s" % convert)
-        data = outfile.read()
+    if command is not None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            input_path = Path(temp_dir) / "input"
+            output_path = Path(temp_dir) / "output.pdf"
+            input_path.write_bytes(data)
+            try:
+                subprocess.run(
+                    command + [str(input_path), str(output_path)],
+                    check=True,
+                )
+            except (FileNotFoundError, subprocess.CalledProcessError) as exc:
+                raise IOError("Could not convert document using {}".format(command[0])) from exc
+            data = output_path.read_bytes()
 
     return (filetype, data)

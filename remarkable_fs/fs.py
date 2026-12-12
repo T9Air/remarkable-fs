@@ -1,13 +1,10 @@
 """A FUSE filesystem wrapper for the reMarkable."""
 
 import os
-import sys
-from errno import *
-from posix import O_WRONLY, O_RDWR
+from errno import EBUSY, EEXIST, EIO, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, ENOTSUP, EPERM
 import stat
 from fuse import FUSE, FuseOSError, Operations
-from remarkable_fs.documents import Collection, Document, NewDocument
-from io import BytesIO
+from remarkable_fs.documents import Collection, NewDocument
 import traceback
 
 class FileHandles(object):
@@ -95,7 +92,7 @@ class Remarkable(Operations):
 
         # Don't allow overwriting existing files
         # (changing this needs more code in documents.py)
-        if flags & O_WRONLY or flags & O_RDWR and not isinstance(node, NewDocument):
+        if flags & (os.O_WRONLY | os.O_RDWR) and not isinstance(node, NewDocument):
             raise FuseOSError(EPERM)
 
         return self.fds.new(self.node(path))
@@ -224,11 +221,11 @@ class Remarkable(Operations):
         else:
             node = self.fds.get(fd)
 
-        mode = stat.S_IRUSR + stat.S_IRGRP + stat.S_IROTH
+        mode = stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH
         if isinstance(node, Collection):
-            mode += stat.S_IFDIR + stat.S_IXUSR + stat.S_IXGRP + stat.S_IXOTH
+            mode |= stat.S_IFDIR | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
         else:
-            mode += stat.S_IFREG
+            mode |= stat.S_IFREG
         mtime = node.mtime
 
         return {
@@ -275,6 +272,9 @@ class Remarkable(Operations):
         if name != "user.bookmarked":
             return
 
+        if isinstance(value, bytes):
+            value = value.decode("ascii", errors="strict")
+
         if value == "yes" or value == "true" or value == "1":
             pinned = True
         elif value == "no" or value == "false" or value == "0":
@@ -292,4 +292,4 @@ def mount(mountpoint, documents, **kwargs):
     mountpoint - directory name of mount point
     documents - remarkable_fs.documents.DocumentRoot object"""
 
-    FUSE(Remarkable(documents), mountpoint, nothreads=True, foreground=True, big_writes=True, max_write=1048576, **kwargs)
+    FUSE(Remarkable(documents), mountpoint, nothreads=True, foreground=True, **kwargs)
